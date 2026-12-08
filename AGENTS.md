@@ -25,13 +25,11 @@ Success and failure both allocate 0 B, and it must work under NativeAOT.
 Prerequisites: `global.json` pins SDK 11.0.100 (`rollForward: latestMinor`). Running the tests needs
 the .NET 10 and .NET 11 runtimes, one per test target framework (`net10.0`, `net11.0`). The benchmarks
 target `net10.0` and need the .NET 10 runtime.
-`dotnet tool restore` installs GitVersion.
+Versioning is done by release-please, not at build time.
 
 CI job `build` in `.github/workflows/ci.yml`:
 
 ```bash
-dotnet tool restore
-VERSION=$(dotnet dotnet-gitversion /output json /showvariable SemVer)
 dotnet restore ZeroAlloc.Results.slnx
 dotnet build ZeroAlloc.Results.slnx --configuration Release --no-restore
 dotnet test ZeroAlloc.Results.slnx --configuration Release --no-build --verbosity normal --logger "trx;LogFilePrefix=test-results" --collect "XPlat Code Coverage" --settings coverage.runsettings --results-directory TestResults
