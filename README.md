@@ -11,7 +11,7 @@ Railway-style `Result<T, E>` for .NET 10 and 11: errors as values instead of exc
 
 ## Why ZeroAlloc.Results
 
-- **0 B per call, on both paths.** Every type is a `readonly struct`. Allocation tests assert 0 B for `Map`, `Bind`, `Match`, `Tap`, `Ensure`, `Combine` and LINQ query syntax, for success and failure, and for the `ValueTask` combinators when they complete synchronously.
+- **0 B per call, on both paths.** Every type is a `readonly struct`. Allocation tests assert 0 B for constructing and reading `Result`, `Result<T>`, `Result<T, E>`, `UnitResult<E>` and `Maybe<T>`, and for `Map`, `Bind`, `Match`, `Tap`, `Ensure`, `Combine` and LINQ query syntax, for success and failure, and for the `ValueTask` combinators when they complete synchronously.
 - **Faster when things fail.** On a hot loop where one call in three fails, it runs 4.1× faster than ErrorOr and 41× faster than FluentResults in the same benchmark run, at parity with OneOf, and allocates nothing.
 - **Works under NativeAOT and trimming.** No reflection. The package is marked AOT-compatible, and CI publishes and runs a NativeAOT sample with trim and AOT warnings promoted to errors.
 - **A familiar API.** `Map`, `Bind`, `Match`, `Tap` and `Ensure`, LINQ query syntax and `ValueTask` async variants. Coming from CSharpFunctionalExtensions, most code moves over by swapping the `using`.
