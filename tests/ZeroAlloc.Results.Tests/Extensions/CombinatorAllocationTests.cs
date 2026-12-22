@@ -106,7 +106,8 @@ public class CombinatorAllocationTests
 
     // The async combinators are only 0 B when every awaited ValueTask has already completed:
     // an async ValueTask method that never suspends returns its result without boxing a state
-    // machine. A suspending continuation allocates by design; see ResultAsyncExtensions.
+    // machine. A suspending continuation boxes one state machine per link; the exact figures are
+    // pinned in PendingAsyncAllocationTests and listed in docs/performance.md.
 
     [Fact]
     public void MapAsync_SyncCompletion_IsZeroAlloc() =>
