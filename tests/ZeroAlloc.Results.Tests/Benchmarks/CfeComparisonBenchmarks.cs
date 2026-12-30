@@ -9,8 +9,10 @@ using CfeResultStr = CSharpFunctionalExtensions.Result<string, string>;
 namespace ZeroAlloc.Results.Tests.Benchmarks;
 
 /// <summary>
-/// Head-to-head allocation comparison: ZeroAlloc.Results vs CSharpFunctionalExtensions.
-/// ZA_* benchmarks show Allocated = "-"; CFE_* benchmarks show heap allocation cost.
+/// Head-to-head comparison: ZeroAlloc.Results vs CSharpFunctionalExtensions, per category against a
+/// hand-written baseline (a plain struct with a bool and a value, and no library). The Plain_* row is
+/// the only baseline of its category, so each Ratio column reads against it and can be reproduced
+/// from this class. ZA_* benchmarks show Allocated = "-"; CFE_* benchmarks show heap allocation cost.
 /// </summary>
 [MemoryDiagnoser]
 [SimpleJob]
@@ -18,9 +20,20 @@ namespace ZeroAlloc.Results.Tests.Benchmarks;
 [CategoriesColumn]
 public class CfeComparisonBenchmarks
 {
+    // The hand-written baseline: what the code would look like with no result library.
+    public readonly struct Plain<T>(bool ok, T value, string? error)
+    {
+        public readonly bool Ok = ok;
+        public readonly T Value = value;
+        public readonly string? Error = error;
+    }
+
     // ── Create Success ────────────────────────────────────────────────────
 
     [Benchmark(Baseline = true), BenchmarkCategory("Create_Success")]
+    public Plain<int> Plain_Create_Success() => new(true, 42, null);
+
+    [Benchmark, BenchmarkCategory("Create_Success")]
     public ZA.Result<int, string> ZA_Create_Success() =>
         ZA.Result<int, string>.Success(42);
 
@@ -31,6 +44,9 @@ public class CfeComparisonBenchmarks
     // ── Create Failure ────────────────────────────────────────────────────
 
     [Benchmark(Baseline = true), BenchmarkCategory("Create_Failure")]
+    public Plain<int> Plain_Create_Failure() => new(false, 0, "error");
+
+    [Benchmark, BenchmarkCategory("Create_Failure")]
     public ZA.Result<int, string> ZA_Create_Failure() =>
         ZA.Result<int, string>.Failure("error");
 
@@ -41,6 +57,13 @@ public class CfeComparisonBenchmarks
     // ── Map ───────────────────────────────────────────────────────────────
 
     [Benchmark(Baseline = true), BenchmarkCategory("Map")]
+    public Plain<int> Plain_Map()
+    {
+        var r = new Plain<int>(true, 5, null);
+        return r.Ok ? new Plain<int>(true, r.Value * 2, null) : r;
+    }
+
+    [Benchmark, BenchmarkCategory("Map")]
     public ZA.Result<int, string> ZA_Map() =>
         ZA.Result<int, string>.Success(5).Map(x => x * 2);
 
@@ -51,6 +74,15 @@ public class CfeComparisonBenchmarks
     // ── Bind ──────────────────────────────────────────────────────────────
 
     [Benchmark(Baseline = true), BenchmarkCategory("Bind")]
+    public Plain<string> Plain_Bind()
+    {
+        var r = new Plain<int>(true, 5, null);
+        return r.Ok
+            ? new Plain<string>(true, r.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), null)
+            : new Plain<string>(false, string.Empty, r.Error);
+    }
+
+    [Benchmark, BenchmarkCategory("Bind")]
     public ZA.Result<string, string> ZA_Bind() =>
         ZA.Result<int, string>.Success(5)
             .Bind(x => ZA.Result<string, string>.Success(x.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -63,6 +95,13 @@ public class CfeComparisonBenchmarks
     // ── Match ─────────────────────────────────────────────────────────────
 
     [Benchmark(Baseline = true), BenchmarkCategory("Match")]
+    public int Plain_Match()
+    {
+        var r = new Plain<int>(true, 42, null);
+        return r.Ok ? r.Value : -1;
+    }
+
+    [Benchmark, BenchmarkCategory("Match")]
     public int ZA_Match() =>
         ZA.Result<int, string>.Success(42).Match(v => v, _ => -1);
 
@@ -73,6 +112,15 @@ public class CfeComparisonBenchmarks
     // ── Chain (Map + Bind + Match) ────────────────────────────────────────
 
     [Benchmark(Baseline = true), BenchmarkCategory("Chain")]
+    public int Plain_Chain()
+    {
+        var r = new Plain<int>(true, 5, null);
+        if (!r.Ok)
+            return -1;
+        return (r.Value * 2).ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+    }
+
+    [Benchmark, BenchmarkCategory("Chain")]
     public int ZA_Chain() =>
         ZA.Result<int, string>.Success(5)
             .Map(x => x * 2)

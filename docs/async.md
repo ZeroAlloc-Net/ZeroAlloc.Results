@@ -8,7 +8,7 @@ sidebar_position: 4
 
 # Async
 
-Every combinator has a `ValueTask`-based async variant in `ResultAsyncExtensions`. The `Result` struct itself remains zero-allocation; async state machines do allocate on first suspension.
+Every combinator has a `ValueTask`-based async variant in `ResultAsyncExtensions`. The `Result` struct itself remains zero-allocation; an async combinator allocates 0 B when the awaited `ValueTask` has already completed, and boxes one state machine (144 to 184 B) when it is still pending. See [Async allocations](performance.md#async-allocations-when-the-inner-task-is-pending) for every figure.
 
 ```csharp
 using ZeroAlloc.Results.Extensions;

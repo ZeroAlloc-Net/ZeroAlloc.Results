@@ -2,7 +2,8 @@ namespace ZeroAlloc.Results.Extensions;
 
 /// <summary>
 /// Async combinator extension methods for Result types using <see cref="ValueTask"/>.
-/// The Result structs themselves remain zero-allocation; only the async state machine allocates.
+/// The Result structs themselves remain zero-allocation. A call whose inner <see cref="ValueTask"/> has
+/// already completed allocates 0 B; a call whose inner task is still pending boxes one state machine.
 /// </summary>
 public static class ResultAsyncExtensions
 {

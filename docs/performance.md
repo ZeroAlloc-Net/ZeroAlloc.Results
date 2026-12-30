@@ -72,6 +72,11 @@ Every benchmark ran out of process in three launches, pinned to two performance 
 
 ### Head-to-head vs OneOf / ErrorOr / FluentResults
 
+> The timing ratios and launch ranges below were measured before the benchmark classes gained a
+> hand-written baseline per category (see [Benchmarks to run](#benchmarks-to-run)). They are
+> relative to ZeroAlloc.Results, not to hand-written code. The allocation figures are exact and are
+> unaffected.
+
 <!-- BENCH:START -->
 _Last refreshed: 2026-10-21_
 
@@ -102,7 +107,7 @@ ErrorOr and FluentResults allocate per-failure because their error types (`Error
 
 ### Head-to-head vs CSharpFunctionalExtensions (legacy comparison)
 
-Measured on .NET 10.0 on 2026-11-21, out of process in three launches pinned to two CPUs with `taskset`. Ratio is CSharpFunctionalExtensions' mean time relative to ZeroAlloc.Results' for the same operation; the Launch range column gives the lowest and highest of the three launches.
+Measured before the hand-written baseline was added, on .NET 10.0 on 2026-11-21, out of process in three launches pinned to two CPUs with `taskset`. Ratio is CSharpFunctionalExtensions' mean time relative to ZeroAlloc.Results' for the same operation; the Launch range column gives the lowest and highest of the three launches.
 
 | Category | CSharpFunctionalExtensions vs ZeroAlloc.Results | Launch range | Allocated |
 |----------|------------------:|--------------:|:---------:|
@@ -117,12 +122,41 @@ Measured on .NET 10.0 on 2026-11-21, out of process in three launches pinned to 
 
 ² `Map` and `Match` take under half a nanosecond in both libraries, so these ratios rest on very small absolute differences and the launches spread widely. `Chain`, which runs `Map`, `Bind` and `Match` together, is the more reliable figure: the two libraries are at parity.
 
-Run the comparison benchmark yourself:
+## Benchmarks to run
+
+Both comparison classes group by category (`GroupBenchmarksBy(ByCategory)`) and carry one
+hand-written baseline per category: a plain struct holding a `bool`, a value and an error string,
+with no library at all. The Ratio column of each category reads against that baseline, so every
+published ratio can be reproduced from the class. The timing rows above predate the baselines and
+have not been re-measured yet.
 
 ```bash
-dotnet run --project benchmarks/ZeroAlloc.Results.Benchmarks -c Release -- --filter "*ResultLibrariesBenchmark*"
-dotnet run --project tests/ZeroAlloc.Results.Tests -c Release -f net10.0 -- --filter "*CfeComparisonBenchmarks*"
+dotnet run --project benchmarks/ZeroAlloc.Results.Benchmarks -c Release -- --filter "*ResultLibrariesBenchmark*" --launchCount 3
+dotnet run --project tests/ZeroAlloc.Results.Tests -c Release -f net10.0 -- --filter "*CfeComparisonBenchmarks*" --launchCount 3
 ```
+
+## Async allocations when the inner task is pending
+
+The structs allocate nothing, and an async combinator whose inner `ValueTask` has already completed
+allocates 0 B. When the inner task is still pending, each `async ValueTask` method boxes its state
+machine on the first suspension, and a chain boxes one per link. Measured per call with
+`AllocationGate` on .NET 10 and .NET 11 (`PendingAsyncAllocationTests`, which pins each figure):
+
+| Call, inner task pending | Allocated |
+|---|---:|
+| `MapAsync` | 152 B |
+| `BindAsync` | 168 B |
+| `TapAsync` | 152 B |
+| `TapErrorAsync` | 152 B |
+| `MatchAsync` | 144 B |
+| `ValueTask<Result>.Map` | 184 B |
+| `ValueTask<Result>.Bind` | 184 B |
+| `MapAsync` then `Bind` | 336 B |
+| `MapAsync`, `Map`, then `Bind` | 520 B |
+
+These are the cost of a real suspension, on top of whatever the awaited operation itself allocates.
+A pooled method builder would remove the box, but it changes what a caller sees when it blocks on a
+pending `ValueTask` with `GetAwaiter().GetResult()`, so it is not applied in a minor release.
 
 ## Result vs throw/catch
 
